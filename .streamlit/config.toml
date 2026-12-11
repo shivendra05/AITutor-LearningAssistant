@@ -1,0 +1,19 @@
+[theme]
+baseRadius = "0.5rem"
+buttonRadius = "0.5rem"
+
+[theme.light]
+primaryColor = "#1D4ED8"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6FA"
+textColor = "#1E293B"
+borderColor = "#CBD5E1"
+linkColor = "#1D4ED8"
+
+[theme.dark]
+primaryColor = "#3B82F6"
+backgroundColor = "#0F172A"
+secondaryBackgroundColor = "#1E293B"
+textColor = "#F1F5F9"
+borderColor = "#334155"
+linkColor = "#60A5FA"
