@@ -4,6 +4,10 @@ from typing import Any, Mapping
 
 from config.settings import QUIZ_LENGTH
 
+EQUATION_VERIFICATION_TOPICS = frozenset(
+    {"Solving Equations", "Algebra Word Problems"}
+)
+
 TOPIC_RULES: dict[str, str] = {
     "Variables": """
 Generate questions ONLY about variables.
@@ -72,15 +76,63 @@ def _format_recent_questions_block(recent_questions: list[str] | None) -> str:
     return f"\nAvoid repeating or rewording these recently asked questions:\n{lines}\n"
 
 
+def _format_verification_feedback_block(feedback: str | None) -> str:
+    """Tell the model how to repair verification metadata rejected by Python."""
+    if not feedback:
+        return ""
+    return f"""
+Your previous response was rejected by the Python equation verifier: {feedback}
+Correct the verification data and return a new response. Use a JSON object,
+plain ASCII arithmetic, explicit * for multiplication, exactly one equals sign,
+and a one-letter variable. Keep each side to at most six arithmetic operations;
+use only +, -, *, and / with the declared variable. Do not use functions, roots,
+fractions, powers, or other symbols.
+""".strip()
+
+
+def _verification_instructions(topic: str) -> str:
+    if topic in EQUATION_VERIFICATION_TOPICS:
+        return """
+Equation verification requirements:
+- Every question must require solving for a numeric value.
+- Include a verification JSON object with a one-letter variable and the original equation.
+- Use one equals sign, plain ASCII arithmetic, and explicit * for multiplication.
+- Keep each side to at most six operations; use only +, -, *, and /.
+- Do not use functions, roots, fractions, powers, or other symbols.
+""".strip()
+    return """
+Verification requirements:
+- Keep questions conceptual or about identifying structure, as required by the topic.
+- Do not ask students to solve for a numeric value.
+- Omit the verification field from every question.
+""".strip()
+
+
+def _verification_json_field(topic: str) -> str:
+    if topic not in EQUATION_VERIFICATION_TOPICS:
+        return ""
+    return """,
+    "verification": {
+        "equation": "2*x + 5 = 15",
+        "variable": "x"
+    }"""
+
+
 def build_practice_question_prompt(
     topic: str,
     difficulty: str,
     level: str,
     recent_questions: list[str] | None = None,
+    verification_feedback: str | None = None,
 ) -> str:
     """Build the prompt for generating one multiple-choice practice question."""
     topic_rule = _get_topic_rule(topic)
     avoid_block = _format_recent_questions_block(recent_questions)
+    verification_instructions = _verification_instructions(topic)
+    verification_json_field = _verification_json_field(topic)
+    verification_feedback_block = _format_verification_feedback_block(
+        verification_feedback
+    )
 
     return f"""
 You are a Class 8 Mathematics tutor.
@@ -95,6 +147,7 @@ TOPIC BOUNDARIES:
 Difficulty: {difficulty}
 Learning level: {level}
 {avoid_block}
+{verification_feedback_block}
 Requirements:
 1. The question must strictly test the selected topic.
 2. Do not mix topics.
@@ -106,9 +159,7 @@ Requirements:
 8. The question must directly test the selected topic, not merely mention it.
 9. Avoid using examples from other Algebra topics.
 10. Follow the topic boundaries exactly.
-11. If the question asks for a numeric solution, include verification data
-    with the original equation and variable. Write multiplication explicitly
-    (for example, 2*x + 5 = 15). Use a numeric correct option such as "5" or "x = 5".
+{verification_instructions}
 
 JSON structure:
 {{
@@ -116,11 +167,7 @@ JSON structure:
     "options": ["A", "B", "C", "D"],
     "answer_index": 0,
     "hint": "A short conceptual hint without giving away the final answer",
-    "explanation": "Explanation",
-    "verification": {{
-        "equation": "2*x + 5 = 15",
-        "variable": "x"
-    }}
+    "explanation": "Explanation"{verification_json_field}
 }}
 """.strip()
 
@@ -131,10 +178,16 @@ def build_quiz_prompt(
     level: str,
     quiz_length: int = QUIZ_LENGTH,
     recent_questions: list[str] | None = None,
+    verification_feedback: str | None = None,
 ) -> str:
     """Build the prompt for generating a multi-question multiple-choice quiz."""
     topic_rule = _get_topic_rule(topic)
     avoid_block = _format_recent_questions_block(recent_questions)
+    verification_instructions = _verification_instructions(topic)
+    verification_json_field = _verification_json_field(topic)
+    verification_feedback_block = _format_verification_feedback_block(
+        verification_feedback
+    )
 
     return f"""
 You are a Class 8 Mathematics quiz generator.
@@ -149,6 +202,7 @@ TOPIC BOUNDARIES:
 Difficulty: {difficulty}
 Learning level: {level}
 {avoid_block}
+{verification_feedback_block}
 Requirements:
 1. Every question MUST belong strictly to the selected topic.
 2. Do not include questions from other Algebra topics.
@@ -163,9 +217,7 @@ Requirements:
 11. Every question must directly test the selected topic.
 12. Never generate questions from neighbouring topics.
 13. Follow the TOPIC BOUNDARIES strictly.
-14. If a question asks for a numeric solution, include verification data
-    with the original equation and variable. Write multiplication explicitly
-    (for example, 2*x + 5 = 15). Use a numeric correct option such as "5" or "x = 5".
+{verification_instructions}
 
 Return ONLY valid JSON in this exact structure:
 
@@ -180,11 +232,7 @@ Return ONLY valid JSON in this exact structure:
         "Option D"
       ],
       "answer_index": 0,
-      "explanation": "Explanation of the correct answer",
-      "verification": {{
-        "equation": "2*x + 5 = 15",
-        "variable": "x"
-      }}
+      "explanation": "Explanation of the correct answer"{verification_json_field}
     }}
   ]
 }}
@@ -229,6 +277,8 @@ IMPORTANT TOPIC RULES:
 General rules:
 - Use simple language.
 - Explain mathematics step by step.
+- Put every labeled step in its own Markdown paragraph, with a blank line before
+  each new `**Step N:**` heading. Never put multiple steps on one line.
 - For explanations, show a worked example and finish with one follow-up question.
 - If asked for only a final answer, guide the student through the reasoning instead of giving only the result.
 - Be encouraging and patient.

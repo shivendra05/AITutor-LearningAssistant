@@ -27,9 +27,18 @@ def _render_practice_stats() -> None:
         st.metric("Accuracy", f"{accuracy:.0f}%", border=True, height="stretch")
 
 
-def render_practice(topic: str, difficulty: str, level: str) -> None:
+def render_practice(
+    student_name: str,
+    topic: str,
+    difficulty: str,
+    level: str,
+) -> None:
     """Render the interactive Practice Mode interface."""
     st.subheader("✍️ Practice Mode")
+    if not student_name.strip():
+        st.warning("Please enter your name in the sidebar before starting Practice.")
+        return
+
     ensure_practice_topic(topic)
 
     auto_adjust = st.toggle(

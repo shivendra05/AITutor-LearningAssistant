@@ -160,6 +160,7 @@ elif mode == "Practice":
         "at a time and receive instant feedback."
     )
     render_practice(
+        student_name=student_name,
         topic=topic,
         difficulty=difficulty,
         level=level,

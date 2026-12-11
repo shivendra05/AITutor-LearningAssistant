@@ -10,6 +10,8 @@ from typing import Any
 
 from config.settings import OPTIONS_COUNT, QUIZ_LENGTH
 
+_MAX_EQUATION_AST_NODES = 256
+
 
 class QuestionVerificationError(ValueError):
     """Raised when an algebra question's marked answer fails substitution."""
@@ -36,12 +38,24 @@ def _evaluate_arithmetic(
     if len(expression) > 120:
         raise QuestionVerificationError("Equation expression is too long to verify.")
 
+    normalized = expression.strip()
+    normalized = normalized.replace(r"\times", "*").replace(r"\cdot", "*")
+    normalized = normalized.replace(r"\div", "/")
+    normalized = normalized.replace("×", "*").replace("·", "*").replace("⋅", "*")
+    normalized = normalized.replace("÷", "/")
+    normalized = normalized.replace("−", "-").replace("^", "**")
+    normalized = normalized.translate(str.maketrans({"²": "**2", "³": "**3"}))
+    normalized = re.sub(r"\\(?:left|right)\b", "", normalized)
+    normalized = normalized.replace("$", "")
+    normalized = re.sub(r"(?<=[0-9])\s*(?=[A-Za-z(])", "*", normalized)
+    normalized = re.sub(r"(?<=[A-Za-z)])\s*(?=[0-9A-Za-z(])", "*", normalized)
+
     try:
-        tree = ast.parse(expression.replace("^", "**"), mode="eval")
-    except SyntaxError as exc:
+        tree = ast.parse(normalized, mode="eval")
+    except (SyntaxError, ValueError) as exc:
         raise QuestionVerificationError("Equation contains invalid arithmetic.") from exc
 
-    if sum(1 for _ in ast.walk(tree)) > 64:
+    if sum(1 for _ in ast.walk(tree)) > _MAX_EQUATION_AST_NODES:
         raise QuestionVerificationError("Equation is too complex to verify.")
 
     def evaluate(node: ast.AST) -> float:
@@ -51,7 +65,11 @@ def _evaluate_arithmetic(
             if isinstance(node.value, bool):
                 raise QuestionVerificationError("Boolean values are not valid answers.")
             return float(node.value)
-        if isinstance(node, ast.Name) and node.id == variable:
+        if (
+            isinstance(node, ast.Name)
+            and variable is not None
+            and node.id.casefold() == variable.casefold()
+        ):
             if variable_value is None:
                 raise QuestionVerificationError("An answer option must be numeric.")
             return variable_value
@@ -88,6 +106,14 @@ def verify_algebra_answer(
             )
         return
 
+    if isinstance(verification, str):
+        try:
+            verification = json.loads(verification)
+        except json.JSONDecodeError as exc:
+            raise QuestionVerificationError(
+                "Invalid equation verification data."
+            ) from exc
+
     if not isinstance(verification, dict):
         raise QuestionVerificationError("Invalid equation verification data.")
 
@@ -104,7 +130,11 @@ def verify_algebra_answer(
     if len(sides) != 2 or not all(side.strip() for side in sides):
         raise QuestionVerificationError("Verification equation must contain one equals sign.")
     if not any(
-        re.search(rf"\b{re.escape(variable.strip())}\b", side, re.IGNORECASE)
+        re.search(
+            rf"(?<![A-Za-z_]){re.escape(variable.strip())}(?![A-Za-z_])",
+            side,
+            re.IGNORECASE,
+        )
         for side in sides
     ):
         raise QuestionVerificationError(

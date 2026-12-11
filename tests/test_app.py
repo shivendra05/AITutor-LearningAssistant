@@ -26,6 +26,7 @@ from core.question_validator import (
 )
 from core.recommendation_engine import generate_learning_recommendation
 from modules.performance import summarize_topic_performance
+from modules.learning.tutor import format_tutor_response
 from services import gemini_service
 from services.question_generator import (
     generate_practice_question,
@@ -172,6 +173,29 @@ class TestCoreLogic(unittest.TestCase):
         with self.assertRaises(QuestionVerificationError):
             verify_algebra_answer(missing, required=True)
 
+    def test_equation_verification_accepts_common_algebra_notation(self) -> None:
+        for equation in (
+            "5x + 2 = 17",
+            "3(x + 1) = 12",
+            "2×(x − 1) = 4",
+            "2·x + 1 = 7",
+            "5X + 2 = 17",
+        ):
+            question = dict(
+                SAMPLE_SOLVING_QUESTION,
+                options=["3", "4", "5", "2"],
+                answer_index=0,
+                verification={"equation": equation, "variable": "x"},
+            )
+            with self.subTest(equation=equation):
+                verify_algebra_answer(question, required=True)
+
+        serialized = dict(
+            SAMPLE_SOLVING_QUESTION,
+            verification=json.dumps(SAMPLE_SOLVING_QUESTION["verification"]),
+        )
+        verify_algebra_answer(serialized, required=True)
+
     def test_invalid_generated_algebra_answer_is_retried(self) -> None:
         invalid = dict(SAMPLE_SOLVING_QUESTION, answer_index=0)
         with patch(
@@ -192,6 +216,88 @@ class TestCoreLogic(unittest.TestCase):
         self.assertEqual(
             question["options"][question["answer_index"]],
             SAMPLE_SOLVING_QUESTION["options"][SAMPLE_SOLVING_QUESTION["answer_index"]],
+        )
+
+    def test_practice_retries_invalid_equation_metadata_with_feedback(self) -> None:
+        invalid = dict(SAMPLE_SOLVING_QUESTION, verification="not JSON")
+        with patch(
+            "services.gemini_service.generate_content",
+            side_effect=[
+                json.dumps(invalid),
+                json.dumps(SAMPLE_SOLVING_QUESTION),
+            ],
+        ) as mock_gen:
+            question = generate_practice_question(
+                "Solving Equations",
+                "Easy",
+                "Beginner",
+                max_retries=1,
+            )
+
+        self.assertEqual(mock_gen.call_count, 2)
+        retry_prompt = mock_gen.call_args_list[1].args[0]
+        self.assertIn("previous response was rejected", retry_prompt.lower())
+        self.assertIn("Invalid equation verification data", retry_prompt)
+        self.assertEqual(question["question"], SAMPLE_SOLVING_QUESTION["question"])
+
+    def test_practice_accepts_equations_above_previous_ast_limit(self) -> None:
+        equation = "x" + " + 1" * 22 + " = 22"
+        complex_question = dict(
+            SAMPLE_SOLVING_QUESTION,
+            question="Solve the long equation.",
+            options=["0", "1", "2", "3"],
+            answer_index=0,
+            verification={"equation": equation, "variable": "x"},
+        )
+        with patch(
+            "services.gemini_service.generate_content",
+            return_value=json.dumps(complex_question),
+        ) as mock_gen:
+            question = generate_practice_question(
+                "Solving Equations",
+                "Easy",
+                "Beginner",
+                max_retries=1,
+            )
+
+        mock_gen.assert_called_once()
+        self.assertEqual(question["question"], "Solve the long equation.")
+        self.assertEqual(question["options"][question["answer_index"]], "0")
+
+    def test_conceptual_topics_ignore_irrelevant_verification_metadata(self) -> None:
+        question_with_irrelevant_metadata = dict(
+            SAMPLE_QUESTION,
+            verification="not JSON",
+        )
+        with patch(
+            "services.gemini_service.generate_content",
+            return_value=json.dumps(question_with_irrelevant_metadata),
+        ):
+            practice_question = generate_practice_question(
+                "Variables",
+                "Easy",
+                "Beginner",
+                max_retries=0,
+            )
+
+        self.assertNotIn("verification", practice_question)
+
+        quiz_with_irrelevant_metadata = make_sample_quiz(5)
+        quiz_with_irrelevant_metadata["questions"][0]["verification"] = "not JSON"
+        with patch(
+            "services.gemini_service.generate_content",
+            return_value=json.dumps(quiz_with_irrelevant_metadata),
+        ):
+            quiz_questions = generate_quiz_questions(
+                "Variables",
+                "Easy",
+                "Beginner",
+                max_retries=0,
+            )
+
+        self.assertEqual(len(quiz_questions), 5)
+        self.assertTrue(
+            all("verification" not in generated for generated in quiz_questions)
         )
 
     def test_duplicate_detection_and_regeneration(self) -> None:
@@ -243,6 +349,41 @@ class TestCoreLogic(unittest.TestCase):
         self.assertEqual(len(qs), 5)
         for i, q in enumerate(qs):
             self.assertEqual(q["options"][q["answer_index"]], f"Correct choice {i + 1}")
+
+    def test_quiz_retries_unsupported_arithmetic_with_simple_prompt(self) -> None:
+        invalid_quiz = {"questions": []}
+        valid_quiz = {"questions": []}
+        for index in range(5):
+            equation = f"x + {index} = {index + 5}"
+            question = dict(
+                SAMPLE_SOLVING_QUESTION,
+                question=f"Solve {equation}.",
+                verification={"equation": equation, "variable": "x"},
+            )
+            invalid_quiz["questions"].append(dict(question))
+            valid_quiz["questions"].append(dict(question))
+        invalid_quiz["questions"][0].update(
+            question="Solve sqrt(x) = 3.",
+            verification={"equation": "sqrt(x) = 3", "variable": "x"},
+        )
+
+        with patch(
+            "services.gemini_service.generate_content",
+            side_effect=[json.dumps(invalid_quiz), json.dumps(valid_quiz)],
+        ) as mock_gen:
+            questions = generate_quiz_questions(
+                "Solving Equations",
+                "Easy",
+                "Beginner",
+                max_retries=1,
+            )
+
+        self.assertEqual(mock_gen.call_count, 2)
+        retry_prompt = mock_gen.call_args_list[1].args[0]
+        self.assertIn("previous response was rejected", retry_prompt.lower())
+        self.assertIn("Equation contains unsupported arithmetic", retry_prompt)
+        self.assertIn("Do not use functions, roots", retry_prompt)
+        self.assertEqual(len(questions), 5)
 
     def test_validate_quiz_questions_requires_expected_length(self) -> None:
         valid = validate_quiz_questions(make_sample_quiz(5), expected_length=5)
@@ -364,7 +505,14 @@ class TestCoreLogic(unittest.TestCase):
         self.assertIn("Linear Equations", q_prompt)
         self.assertIn("Difficulty: Medium", q_prompt)
         self.assertIn("Create exactly 5", q_prompt)
-        self.assertIn('"verification"', q_prompt)
+        self.assertNotIn('"verification": {', q_prompt)
+
+        equation_prompt = build_quiz_prompt(
+            "Solving Equations",
+            "Medium",
+            "Intermediate",
+        )
+        self.assertIn('"verification": {', equation_prompt)
 
         easy_prompt = build_practice_question_prompt("Solving Equations", "Easy", "Beginner")
         hard_prompt = build_practice_question_prompt("Solving Equations", "Hard", "Advanced")
@@ -383,6 +531,7 @@ class TestCoreLogic(unittest.TestCase):
         self.assertIn("Student: What is x?", t_prompt)
         self.assertIn("worked example", t_prompt.lower())
         self.assertIn("follow-up question", t_prompt.lower())
+        self.assertIn("put every labeled step in its own markdown paragraph", t_prompt.lower())
         self.assertIn("instead of giving only the result", t_prompt)
 
         out_of_scope_prompt = build_tutor_prompt(
@@ -412,6 +561,20 @@ class TestCoreLogic(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             build_practice_question_prompt("Calculus", "Easy", "Beginner")
+
+    def test_tutor_step_headings_render_as_separate_paragraphs(self) -> None:
+        response = (
+            "**Step 1:** Add 33 to both sides. "
+            "**Step 2:** Simplify the result."
+        )
+
+        formatted = format_tutor_response(response)
+
+        self.assertEqual(
+            formatted,
+            "**Step 1:** Add 33 to both sides.\n\n"
+            "**Step 2:** Simplify the result.",
+        )
 
     def test_gemini_client_retries_transient_503(self) -> None:
         fake_response = type("Resp", (), {"text": "Recovered response"})()
@@ -484,7 +647,11 @@ class TestStreamlitFlows(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def test_learn_mode_chat_flow(self) -> None:
-        with patch("services.gemini_service.generate_content", return_value="A variable is a letter like x."):
+        response = (
+            "**Step 1:** Identify the unknown. "
+            "**Step 2:** Use a letter to represent it."
+        )
+        with patch("services.gemini_service.generate_content", return_value=response):
             at = AppTest.from_file(APP_PATH, default_timeout=10).run()
             self.assertFalse(at.exception)
 
@@ -495,7 +662,11 @@ class TestStreamlitFlows(unittest.TestCase):
             messages = at.session_state["messages"]
             self.assertEqual(len(messages), 2)
             self.assertEqual(messages[0]["role"], "user")
-            self.assertEqual(messages[1]["content"], "A variable is a letter like x.")
+            self.assertEqual(
+                messages[1]["content"],
+                "**Step 1:** Identify the unknown.\n\n"
+                "**Step 2:** Use a letter to represent it.",
+            )
 
     def test_practice_hint_accuracy_and_difficulty_progression(self) -> None:
         with patch(
@@ -507,6 +678,7 @@ class TestStreamlitFlows(unittest.TestCase):
             ],
         ):
             at = AppTest.from_file(APP_PATH, default_timeout=10).run()
+            at.sidebar.text_input(key="student_name").set_value("Aarav").run()
             at.sidebar.radio(key="learning_mode").set_value("Practice").run()
             at.toggle(key="practice_auto_difficulty").set_value(True).run()
             self.assertFalse(at.exception)
@@ -580,12 +752,38 @@ class TestStreamlitFlows(unittest.TestCase):
             self.assertFalse(at.exception)
             self.assertEqual(at.session_state["topic_performance"], {})
 
+    def test_practice_requires_student_name_before_generation(self) -> None:
+        with patch(
+            "services.gemini_service.generate_content",
+            return_value=json.dumps(SAMPLE_QUESTION),
+        ) as mock_generate:
+            at = AppTest.from_file(APP_PATH, default_timeout=10).run()
+            at.sidebar.radio(key="learning_mode").set_value("Practice").run()
+
+            self.assertFalse(at.exception)
+            self.assertTrue(
+                any(
+                    "enter your name" in warning.value.lower()
+                    for warning in at.warning
+                )
+            )
+            self.assertIsNone(at.session_state["practice_question"])
+            mock_generate.assert_not_called()
+
+            at.sidebar.text_input(key="student_name").set_value("Aarav").run()
+            at.button(key="generate_practice_btn").click().run()
+
+            self.assertFalse(at.exception)
+            self.assertIsNotNone(at.session_state["practice_question"])
+            mock_generate.assert_called_once()
+
     def test_practice_reveals_solution_after_second_wrong_attempt(self) -> None:
         with patch(
             "services.gemini_service.generate_content",
             return_value=json.dumps(SAMPLE_QUESTION),
         ):
             at = AppTest.from_file(APP_PATH, default_timeout=10).run()
+            at.sidebar.text_input(key="student_name").set_value("Aarav").run()
             at.sidebar.radio(key="learning_mode").set_value("Practice").run()
             at.button(key="generate_practice_btn").click().run()
             at.button(key="show_practice_hint_btn").click().run()

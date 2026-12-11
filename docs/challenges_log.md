@@ -11,11 +11,15 @@ Entries are grouped by the seven milestones in the requested plan. They document
 
 - **Challenge:** A model-provided answer index is not evidence that an algebra solution is correct, and arbitrary `eval` would be unsafe.
 - **Resolution:** Added a small AST-based arithmetic evaluator for basic numeric expressions. For equation questions it substitutes the selected numeric option into both sides and rejects/retries a non-matching result. Duplicate exhaustion now raises an explicit error instead of returning a repeated question.
+- **Follow-up:** Gemini sometimes returned implicit multiplication or malformed verification metadata, causing otherwise valid questions to be rejected. The verifier now normalizes common algebra notation and serialized JSON metadata; retries include the validation failure so the model can correct its next response.
+- **Follow-up:** Generated equations could exceed the original AST-complexity bound or use unsupported operators/functions. The verifier now allows up to 256 AST nodes while retaining a 120-character expression limit and safe operator whitelist. Prompts constrain each side to six operations using only `+`, `-`, `*`, and `/`; unsupported equations trigger a corrective retry. Common multiplication symbols and variable case differences are normalized.
+- **Follow-up:** The question schema included verification data even for conceptual topics such as Variables, causing irrelevant model metadata to reach the equation verifier. The prompt now includes that field only for equation-solving topics, and the generator discards stray verification metadata elsewhere.
 
 ## Day 3 — Practice mode
 
 - **Challenge:** Revealing the answer immediately after a wrong choice removed the intended retry opportunity; the hint also needed to appear before options.
 - **Resolution:** The answer form is gated behind the hint. A first wrong answer gives topic-specific feedback and a retry; the answer is revealed after a second wrong answer. Accuracy counts submitted answers, and automatic progression steps up after three consecutive correct answers.
+- **Follow-up:** Practice could start while the Student Profile name was blank. The mode now asks the learner to enter a name before showing or generating questions.
 
 ## Day 4 — Learn mode
 

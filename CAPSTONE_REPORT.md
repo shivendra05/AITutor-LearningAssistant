@@ -99,7 +99,7 @@ IMPORTANT TOPIC RULES:
 ```
 
 ### B. Practice & Quiz Question Generation Prompts (`core/prompts.py`)
-- Enforces strict per-topic boundaries (`TOPIC_RULES`), passes up to 10 recently asked questions to avoid repetition, and requires strict JSON output (`question`, 4 `options`, integer `answer_index`, `hint` for Practice, and `explanation`). Equation questions also provide equation/variable verification data for Python substitution checks.
+- Enforces strict per-topic boundaries (`TOPIC_RULES`), passes up to 10 recently asked questions to avoid repetition, and requires strict JSON output (`question`, 4 `options`, integer `answer_index`, `hint` for Practice, and `explanation`). Equation questions also provide equation/variable verification data as a JSON object for Python substitution checks; retries include corrective verifier feedback.
 
 ### C. Learning Recommendation Prompt (`core/prompts.py`)
 - Summarizes attempted questions, overall accuracy, strong areas, weak areas, and unattempted topics, requesting structured JSON (`performance_summary`, `recommended_next_lesson`, `reason`, `study_tip`).
@@ -115,7 +115,7 @@ IMPORTANT TOPIC RULES:
 
 ### Automated offline scenarios
 
-The final local suite runs 22 unit and Streamlit `AppTest` tests with mocked Gemini responses. It covers correct and incorrect scoring, an unanswered Practice form, hint-first retry behavior, three-correct difficulty progression, repeated-question regeneration, Python equation substitution and retry, Easy/Hard prompt inputs, off-topic/direct-answer tutor rules, one-call five-question quiz output, persistent quiz history/trend, malformed history reporting, and transient Gemini retry.
+The final local suite runs 28 unit and Streamlit `AppTest` tests with mocked Gemini responses. It covers correct and incorrect scoring, an unanswered Practice form, hint-first retry behavior, three-correct difficulty progression, repeated-question regeneration, Python equation substitution and retry, common equation notation, safe verification of longer equations, malformed and unsupported verification metadata retries, irrelevant verification metadata on conceptual topics, separate Learn step formatting, Easy/Hard prompt inputs, off-topic/direct-answer tutor rules, one-call five-question quiz output, persistent quiz history/trend, malformed history reporting, and transient Gemini retry.
 
 These are deterministic tests, not live Gemini-quality tests. Full scenario expectations and observed results are in the [testing report](docs/testing_report.md).
 

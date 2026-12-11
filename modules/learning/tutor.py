@@ -1,10 +1,22 @@
 """Conversational tutor logic and Streamlit UI for Learn Mode."""
 
+import re
+
 import streamlit as st
 
 from core.prompts import build_tutor_prompt
 from services import gemini_service
 from services.gemini_service import GeminiServiceError
+
+_STEP_HEADING = re.compile(
+    r"(?:^|\s+)(?=(?:\*\*)?Step\s+\d+\s*:(?:\*\*)?)",
+    flags=re.IGNORECASE,
+)
+
+
+def format_tutor_response(response: str) -> str:
+    """Put inline Step N headings into separate Markdown paragraphs."""
+    return _STEP_HEADING.sub("\n\n", response.strip()).strip()
 
 
 def generate_tutor_reply(
@@ -39,7 +51,10 @@ def render_learn_mode(
 
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+            content = message["content"]
+            if message["role"] == "assistant":
+                content = format_tutor_response(content)
+            st.markdown(content)
 
     question = st.chat_input("Ask your mathematics question here...")
     if not question:
@@ -56,13 +71,15 @@ def render_learn_mode(
     with st.chat_message("assistant"):
         with st.spinner("LearnMate AI is thinking..."):
             try:
-                response = generate_tutor_reply(
-                    student_name=student_name,
-                    level=level,
-                    topic=topic,
-                    difficulty=difficulty,
-                    mode=mode,
-                    messages=st.session_state.messages,
+                response = format_tutor_response(
+                    generate_tutor_reply(
+                        student_name=student_name,
+                        level=level,
+                        topic=topic,
+                        difficulty=difficulty,
+                        mode=mode,
+                        messages=st.session_state.messages,
+                    )
                 )
                 st.markdown(response)
                 st.session_state.messages.append(

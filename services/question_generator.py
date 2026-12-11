@@ -3,7 +3,11 @@
 from typing import Any
 
 from config.settings import QUIZ_LENGTH
-from core.prompts import build_practice_question_prompt, build_quiz_prompt
+from core.prompts import (
+    EQUATION_VERIFICATION_TOPICS,
+    build_practice_question_prompt,
+    build_quiz_prompt,
+)
 from core.question_validator import (
     QuestionVerificationError,
     parse_json_response,
@@ -15,9 +19,6 @@ from core.question_validator import (
 from services import gemini_service
 from utils.question_memory import is_duplicate_question
 
-_EQUATION_TOPICS = {"Solving Equations", "Algebra Word Problems"}
-
-
 def generate_practice_question(
     topic: str,
     difficulty: str,
@@ -28,6 +29,7 @@ def generate_practice_question(
     """Generate a validated, deduplicated, option-shuffled practice question."""
     avoid_list = list(recent_questions or [])
     last_verification_error: QuestionVerificationError | None = None
+    verification_feedback: str | None = None
 
     for _ in range(max_retries + 1):
         prompt = build_practice_question_prompt(
@@ -35,14 +37,19 @@ def generate_practice_question(
             difficulty=difficulty,
             level=level,
             recent_questions=avoid_list,
+            verification_feedback=verification_feedback,
         )
         raw_response = gemini_service.generate_content(prompt)
         question = validate_question(parse_json_response(raw_response))
-        try:
-            verify_algebra_answer(question, required=topic in _EQUATION_TOPICS)
-        except QuestionVerificationError as exc:
-            last_verification_error = exc
-            continue
+        if topic in EQUATION_VERIFICATION_TOPICS:
+            try:
+                verify_algebra_answer(question, required=True)
+            except QuestionVerificationError as exc:
+                last_verification_error = exc
+                verification_feedback = str(exc)
+                continue
+        else:
+            question.pop("verification", None)
 
         if not is_duplicate_question(question["question"], avoid_list):
             return shuffle_question_options(question)
@@ -80,6 +87,7 @@ def generate_quiz_questions(
     """Generate a validated, deduplicated, option-shuffled quiz in one JSON response."""
     avoid_list = list(recent_questions or [])
     last_verification_error: QuestionVerificationError | None = None
+    verification_feedback: str | None = None
 
     for _ in range(max_retries + 1):
         prompt = build_quiz_prompt(
@@ -88,6 +96,7 @@ def generate_quiz_questions(
             level=level,
             quiz_length=quiz_length,
             recent_questions=avoid_list,
+            verification_feedback=verification_feedback,
         )
         raw_response = gemini_service.generate_content(prompt)
         questions = validate_quiz_questions(
@@ -95,15 +104,17 @@ def generate_quiz_questions(
             expected_length=quiz_length,
         )
 
-        try:
+        if topic in EQUATION_VERIFICATION_TOPICS:
+            try:
+                for question in questions:
+                    verify_algebra_answer(question, required=True)
+            except QuestionVerificationError as exc:
+                last_verification_error = exc
+                verification_feedback = str(exc)
+                continue
+        else:
             for question in questions:
-                verify_algebra_answer(
-                    question,
-                    required=topic in _EQUATION_TOPICS,
-                )
-        except QuestionVerificationError as exc:
-            last_verification_error = exc
-            continue
+                question.pop("verification", None)
 
         if not _has_quiz_duplicates(questions, avoid_list):
             return [shuffle_question_options(question) for question in questions]

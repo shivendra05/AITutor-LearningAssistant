@@ -24,6 +24,84 @@
 
 ---
 
+## 2. Flow Diagram
+
+**Guidelines' template (AI Tutor):**
+
+```
+Student
+  |
+  v
+Web Interface (Streamlit)
+  |
+  v
+AI Model (Gemini API)
+  |
+  v
+Learning Response
+  |
+  v
+Quiz / Feedback
+  |
+  v
+Progress Recommendation
+```
+
+**LearnMate AI architecture:**
+
+```
+Student (browser)
+  |
+  v
+Student profile (name, level, topic, difficulty)
+  |
+  v
+app.py (Streamlit entry point and mode routing)
+  |
+  v
+Mode: Learn | Practice | Quiz | Progress
+  |
+  +-- Learn --> modules/learning/tutor.py --> Gemini service
+  |                                         --> Step-by-step explanation
+  |                                             and follow-up question
+  |
+  +-- Practice --> modules/practice/ --> services/question_generator.py
+  |                                      --> Gemini service
+  |                                      --> Validate, deduplicate,
+  |                                          and shuffle options
+  |                                      --> Save accepted questions in
+  |                                          data/question_history.json
+  |                                      --> One question with hint
+  |
+  +-- Quiz --> modules/quiz/ --> services/question_generator.py
+  |                               --> Five questions, validated
+  |                                   and shuffled
+  |
+  +-- Progress --> modules/learning/progress.py
+                      |
+                      v
+                  modules/performance.py
+                      |
+                      v
+                  data/quiz_history.json
+                  data/performance_history.json
+                      |
+                      v
+                  Score trend, weak topics,
+                  and next-topic recommendation
+
+Practice / Quiz answers
+  |
+  v
+Python scoring and feedback
+  |
+  v
+Updated performance history
+```
+```
+
+---
+
 ## Project Structure
 
 ```text
@@ -92,7 +170,7 @@ AITutor-LearningAssistant/
 
 ## Running Tests
 
-Run the unit and Streamlit `AppTest` suite (22 tests, offline/mocked):
+Run the unit and Streamlit `AppTest` suite (29 tests, offline/mocked):
 
 ```powershell
 python -m unittest discover -s tests -v

@@ -11,7 +11,7 @@ This log records the prompt behavior implemented for each milestone in the reque
 
 - Practice prompt: request one MCQ with four options, a hint, a correct-answer index, and an explanation; include topic, difficulty, learning level, and recent questions to avoid.
 - Quiz prompt: request exactly five MCQs in one JSON object with options, correct-answer index, and explanation; include the same topic/difficulty/level/history context.
-- For questions that require a numeric solution, request the original equation and variable as verification metadata. Multiplication must be explicit (for example, `2*x + 5 = 15`).
+- For Solving Equations and Algebra Word Problems, require a verification JSON object containing the original equation and one-letter variable. Use one equals sign, plain ASCII arithmetic, explicit multiplication (for example, `2*x + 5 = 15`), no more than six operations per side, and only `+`, `-`, `*`, and `/`. For conceptual topics, omit verification metadata. If Python rejects equation metadata, include the verifier's reason in the retry prompt and ask for a simpler equation when needed.
 
 ## Day 3 — Practice mode
 
@@ -20,7 +20,7 @@ This log records the prompt behavior implemented for each milestone in the reque
 
 ## Day 4 — Learn mode
 
-- Tutor instruction: explain the selected Class 8 Algebra topic in small steps, include a worked example, and finish with one follow-up question.
+- Tutor instruction: explain the selected Class 8 Algebra topic in small steps, put every labeled step in its own Markdown paragraph with a blank line between steps, include a worked example, and finish with one follow-up question.
 - Redirect unrelated subjects back to the selected Algebra topic. For direct-answer requests, guide the learner through the reasoning rather than returning only the result.
 - Include the most recent six conversation messages as context.
 
