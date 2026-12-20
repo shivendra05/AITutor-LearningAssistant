@@ -2,9 +2,10 @@
 
 import streamlit as st
 
+from modules.learning.visuals import render_visual_shortcuts
 from services.gemini_service import GeminiServiceError
+from services.visual_service import make_question_visual_context
 from modules.practice.practice_engine import (
-    advance_practice_question,
     ensure_practice_topic,
     get_effective_practice_difficulty,
     start_new_practice_question,
@@ -32,11 +33,12 @@ def render_practice(
     topic: str,
     difficulty: str,
     level: str,
+    language: str = "English",
 ) -> None:
     """Render the interactive Practice Mode interface."""
     st.subheader("✍️ Practice Mode")
     if not student_name.strip():
-        st.warning("Please enter your name in the sidebar before starting Practice.")
+        st.warning("Please enter your name in Student Profile.")
         return
 
     ensure_practice_topic(topic)
@@ -66,7 +68,12 @@ def render_practice(
         ):
             with st.spinner("Preparing your question..."):
                 try:
-                    start_new_practice_question(topic, active_difficulty, level)
+                    start_new_practice_question(
+                        topic,
+                        active_difficulty,
+                        level,
+                        language=language,
+                    )
                     st.rerun()
                 except (GeminiServiceError, ValueError, OSError) as exc:
                     st.error(f"Question generation failed: {exc}")
@@ -75,6 +82,14 @@ def render_practice(
     question = st.session_state.practice_question
     st.markdown(f"### {question['question']}")
     feedback = st.session_state.practice_feedback
+    answer_visible = feedback is not None and feedback["answer_revealed"]
+    visual_context = make_question_visual_context(
+        f"practice:{topic}:{question['question']}",
+        question,
+        answer_visible,
+    )
+    st.session_state.active_visual_context = visual_context
+    render_visual_shortcuts(visual_context, language, key_prefix="practice_visual")
     hint_text = question.get("hint") or (
         f"Focus on the core rule of {topic} and eliminate options that do not fit."
     )
@@ -138,5 +153,14 @@ def render_practice(
     st.caption(feedback["topic_feedback"])
 
     if st.button("Next Question", type="primary", key="next_practice_btn"):
-        advance_practice_question()
-        st.rerun()
+        with st.spinner("Preparing your next question..."):
+            try:
+                start_new_practice_question(
+                    topic,
+                    active_difficulty,
+                    level,
+                    language=language,
+                )
+                st.rerun()
+            except (GeminiServiceError, ValueError, OSError) as exc:
+                st.error(f"Question generation failed: {exc}")

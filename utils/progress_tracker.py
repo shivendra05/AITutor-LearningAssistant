@@ -9,6 +9,7 @@ import streamlit as st
 
 from config import settings
 from config.settings import PASS_PERCENTAGE
+from core.language import build_language_instruction
 
 
 def _empty_topic_record() -> dict[str, int]:
@@ -173,13 +174,27 @@ def record_quiz_completion(
 def build_fallback_recommendation(
     student_name: str,
     summary: dict[str, Any],
+    language: str = "English",
 ) -> dict[str, str]:
     """Create a deterministic study recommendation when AI output is unavailable."""
+    build_language_instruction(language)
     display_name = student_name.strip() or "Learner"
     total_attempts = summary["total_attempts"]
     total_correct = summary["total_correct"]
     accuracy = summary["overall_accuracy"]
     recommended_topic = summary["recommended_next_topic"]
+
+    if language != "English":
+        return _build_translated_fallback_recommendation(
+            language=language,
+            display_name=display_name,
+            total_attempts=total_attempts,
+            total_correct=total_correct,
+            accuracy=accuracy,
+            recommended_topic=recommended_topic,
+            has_weak_topics=bool(summary["needs_practice"]),
+            has_unattempted_topics=bool(summary["unattempted_topics"]),
+        )
 
     if total_attempts == 0:
         return {
@@ -229,6 +244,89 @@ def build_fallback_recommendation(
             f"{display_name}, you have answered {total_correct} out of "
             f"{total_attempts} questions correctly ({accuracy:.0f}% accuracy)."
         ),
+        "recommended_next_lesson": recommended_topic,
+        "reason": reason,
+        "study_tip": tip,
+    }
+
+
+_FALLBACK_COPY = {
+    "Hindi": {
+        "welcome": "स्वागत है, {name}! अपनी प्रगति शुरू करने के लिए Learn या Practice Mode चुनें।",
+        "welcome_reason": "Variables कक्षा 8 के सभी बीजगणित विषयों की नींव हैं।",
+        "welcome_tip": "Practice प्रश्नों से पहले Learn Mode में एक हल किया हुआ उदाहरण पढ़ें।",
+        "summary": "{name}, आपने {total_correct} में से {total_attempts} प्रश्न सही किए ({accuracy:.0f}% सटीकता)।",
+        "weak_reason": "आपकी कुल सटीकता {accuracy:.0f}% ({total_correct}/{total_attempts}) है। {topic} का अभ्यास करने से सुधार होगा।",
+        "weak_tip": "Learn Mode में {topic} का चरण-दर-चरण उदाहरण माँगें, फिर 3 Easy प्रश्न हल करें।",
+        "new_reason": "अच्छा काम ({total_correct}/{total_attempts} सही, {accuracy:.0f}%)! अब {topic} सीखें।",
+        "new_tip": "5 प्रश्नों की क्विज़ से पहले {topic} को Beginner/Easy स्तर पर शुरू करें।",
+        "strong_reason": "सभी अभ्यास किए गए विषयों में अच्छा प्रदर्शन ({total_correct}/{total_attempts} सही, {accuracy:.0f}%)!",
+        "strong_tip": "अब खुद को चुनौती देने के लिए {topic} को Medium या Hard स्तर पर आज़माएँ।",
+    },
+    "Marathi": {
+        "welcome": "स्वागत आहे, {name}! प्रगती सुरू करण्यासाठी Learn किंवा Practice Mode निवडा.",
+        "welcome_reason": "Variables हा इयत्ता 8 च्या सर्व बीजगणित विषयांचा पाया आहे.",
+        "welcome_tip": "Practice प्रश्न सोडवण्यापूर्वी Learn Mode मधील एक उदाहरण वाचा.",
+        "summary": "{name}, तुम्ही {total_attempts} पैकी {total_correct} प्रश्न बरोबर सोडवले ({accuracy:.0f}% अचूकता).",
+        "weak_reason": "तुमची एकूण अचूकता {accuracy:.0f}% ({total_correct}/{total_attempts}) आहे. {topic} चा सराव केल्याने सुधारणा होईल.",
+        "weak_tip": "Learn Mode मध्ये {topic} चे टप्प्याटप्प्याने उदाहरण मागा, नंतर 3 Easy प्रश्न सोडवा.",
+        "new_reason": "छान काम ({total_correct}/{total_attempts} बरोबर, {accuracy:.0f}%)! आता {topic} शिका.",
+        "new_tip": "5 प्रश्नांच्या क्विझपूर्वी {topic} Beginner/Easy स्तरावर सुरू करा.",
+        "strong_reason": "सराव केलेल्या सर्व विषयांत चांगली कामगिरी ({total_correct}/{total_attempts} बरोबर, {accuracy:.0f}%)!",
+        "strong_tip": "आव्हानासाठी आता {topic} Medium किंवा Hard स्तरावर सोडवा.",
+    },
+    "Telugu": {
+        "welcome": "స్వాగతం, {name}! మీ అభ్యాస పురోగతిని ప్రారంభించడానికి Learn లేదా Practice Mode ఎంచుకోండి.",
+        "welcome_reason": "8వ తరగతి బీజగణితంలోని అన్ని అంశాలకు Variables పునాది.",
+        "welcome_tip": "Practice ప్రశ్నలకు ముందు Learn Modeలో ఒక ఉదాహరణను చదవండి.",
+        "summary": "{name}, మీరు {total_attempts}లో {total_correct} ప్రశ్నలకు సరైన సమాధానం ఇచ్చారు ({accuracy:.0f}% ఖచ్చితత్వం).",
+        "weak_reason": "మీ మొత్తం ఖచ్చితత్వం {accuracy:.0f}% ({total_correct}/{total_attempts}). {topic}ను మళ్లీ అభ్యసిస్తే మెరుగుపడుతుంది.",
+        "weak_tip": "Learn Modeలో {topic} దశలవారీ ఉదాహరణ అడిగి, తర్వాత 3 Easy ప్రశ్నలు పరిష్కరించండి.",
+        "new_reason": "బాగా చేశారు ({total_correct}/{total_attempts} సరైనవి, {accuracy:.0f}%)! ఇప్పుడు {topic} నేర్చుకోండి.",
+        "new_tip": "5 ప్రశ్నల క్విజ్‌కు ముందు {topic}ను Beginner/Easy స్థాయిలో ప్రారంభించండి.",
+        "strong_reason": "అభ్యసించిన అన్ని అంశాల్లో మంచి ప్రదర్శన ({total_correct}/{total_attempts} సరైనవి, {accuracy:.0f}%)!",
+        "strong_tip": "సవాలుగా ఉండేందుకు {topic}ను Medium లేదా Hard స్థాయిలో ప్రయత్నించండి.",
+    },
+}
+
+
+def _build_translated_fallback_recommendation(
+    language: str,
+    display_name: str,
+    total_attempts: int,
+    total_correct: int,
+    accuracy: float,
+    recommended_topic: str,
+    has_weak_topics: bool,
+    has_unattempted_topics: bool,
+) -> dict[str, str]:
+    copy = _FALLBACK_COPY[language]
+    values = {
+        "name": display_name,
+        "total_attempts": total_attempts,
+        "total_correct": total_correct,
+        "accuracy": accuracy,
+        "topic": recommended_topic,
+    }
+
+    if total_attempts == 0:
+        summary = copy["welcome"].format(**values)
+        reason = copy["welcome_reason"]
+        tip = copy["welcome_tip"]
+    else:
+        summary = copy["summary"].format(**values)
+        if has_weak_topics:
+            reason = copy["weak_reason"].format(**values)
+            tip = copy["weak_tip"].format(**values)
+        elif has_unattempted_topics:
+            reason = copy["new_reason"].format(**values)
+            tip = copy["new_tip"].format(**values)
+        else:
+            reason = copy["strong_reason"].format(**values)
+            tip = copy["strong_tip"].format(**values)
+
+    return {
+        "performance_summary": summary,
         "recommended_next_lesson": recommended_topic,
         "reason": reason,
         "study_tip": tip,

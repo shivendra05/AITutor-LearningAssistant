@@ -265,7 +265,7 @@ def validate_quiz_questions(
     raw_questions = data.get("questions", [])
     if not isinstance(raw_questions, list) or len(raw_questions) != expected_length:
         raise ValueError(
-            f"Gemini did not generate exactly {expected_length} questions."
+            f"The generated quiz did not contain exactly {expected_length} questions."
         )
 
     return [validate_question(item) for item in raw_questions]

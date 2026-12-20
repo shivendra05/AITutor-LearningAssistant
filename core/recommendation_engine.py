@@ -11,12 +11,14 @@ def generate_learning_recommendation(
     student_name: str,
     level: str,
     summary: dict[str, Any],
+    language: str = "English",
 ) -> dict[str, str]:
     """Generate a personalized study recommendation from tracked performance."""
     prompt = build_recommendation_prompt(
         student_name=student_name,
         level=level,
         summary=summary,
+        language=language,
     )
     raw_response = gemini_service.generate_content(prompt)
     parsed = parse_json_response(raw_response)

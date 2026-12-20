@@ -3,7 +3,9 @@
 import streamlit as st
 
 from config.settings import QUIZ_LENGTH
+from modules.learning.visuals import render_visual_shortcuts
 from services.gemini_service import GeminiServiceError
+from services.visual_service import make_question_visual_context
 from modules.quiz.quiz_engine import (
     advance_quiz_question,
     start_quiz,
@@ -19,8 +21,13 @@ def render_quiz(
     difficulty: str,
     level: str,
     quiz_length: int = QUIZ_LENGTH,
+    language: str = "English",
 ) -> None:
     """Render the interactive Quiz Mode workflow."""
+    if not student_name.strip():
+        st.warning("Please enter your name in Student Profile.")
+        return
+
     if (
         st.session_state.quiz_started
         and not st.session_state.quiz_complete
@@ -40,13 +47,15 @@ def render_quiz(
         )
 
         if st.button("🚀 Start Quiz", type="primary", key="start_quiz_btn"):
-            if not student_name.strip():
-                st.warning("Please enter your name.")
-                return
-
-            with st.spinner("Gemini is preparing your quiz..."):
+            with st.spinner("LearnMate AI is preparing your quiz..."):
                 try:
-                    start_quiz(topic, difficulty, level, quiz_length=quiz_length)
+                    start_quiz(
+                        topic,
+                        difficulty,
+                        level,
+                        quiz_length=quiz_length,
+                        language=language,
+                    )
                     st.rerun()
                 except (GeminiServiceError, ValueError, OSError) as exc:
                     st.error(f"Could not generate quiz: {exc}")
@@ -57,6 +66,7 @@ def render_quiz(
             student_name=student_name,
             level=level,
             quiz_length=quiz_length,
+            language=language,
         )
         return
 
@@ -66,6 +76,13 @@ def render_quiz(
 
     st.progress((index + 1) / total, text=f"Question {index + 1} of {total}")
     st.markdown(f"### {question['question']}")
+    visual_context = make_question_visual_context(
+        f"quiz:{st.session_state.quiz_topic}:{index}",
+        question,
+        st.session_state.quiz_feedback is not None,
+    )
+    st.session_state.active_visual_context = visual_context
+    render_visual_shortcuts(visual_context, language, key_prefix="quiz_visual")
 
     if st.session_state.quiz_feedback is None:
         with st.form(key=f"quiz_form_{index}"):

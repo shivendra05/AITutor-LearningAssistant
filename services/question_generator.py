@@ -17,6 +17,7 @@ from core.question_validator import (
     verify_algebra_answer,
 )
 from services import gemini_service
+from services.visual_service import build_question_visuals
 from utils.question_memory import is_duplicate_question
 
 def generate_practice_question(
@@ -25,6 +26,7 @@ def generate_practice_question(
     level: str,
     recent_questions: list[str] | None = None,
     max_retries: int = 2,
+    language: str = "English",
 ) -> dict[str, Any]:
     """Generate a validated, deduplicated, option-shuffled practice question."""
     avoid_list = list(recent_questions or [])
@@ -38,9 +40,11 @@ def generate_practice_question(
             level=level,
             recent_questions=avoid_list,
             verification_feedback=verification_feedback,
+            language=language,
         )
         raw_response = gemini_service.generate_content(prompt)
-        question = validate_question(parse_json_response(raw_response))
+        raw_question = parse_json_response(raw_response)
+        question = validate_question(raw_question)
         if topic in EQUATION_VERIFICATION_TOPICS:
             try:
                 verify_algebra_answer(question, required=True)
@@ -52,13 +56,14 @@ def generate_practice_question(
             question.pop("verification", None)
 
         if not is_duplicate_question(question["question"], avoid_list):
+            question.update(build_question_visuals(raw_question, question))
             return shuffle_question_options(question)
         avoid_list.append(question["question"])
 
     if last_verification_error is not None:
         raise last_verification_error
     raise ValueError(
-        "Gemini repeated a practice question after all retry attempts."
+        "Could not generate a unique practice question after all retry attempts."
     )
 
 
@@ -83,6 +88,7 @@ def generate_quiz_questions(
     quiz_length: int = QUIZ_LENGTH,
     recent_questions: list[str] | None = None,
     max_retries: int = 1,
+    language: str = "English",
 ) -> list[dict[str, Any]]:
     """Generate a validated, deduplicated, option-shuffled quiz in one JSON response."""
     avoid_list = list(recent_questions or [])
@@ -97,10 +103,12 @@ def generate_quiz_questions(
             quiz_length=quiz_length,
             recent_questions=avoid_list,
             verification_feedback=verification_feedback,
+            language=language,
         )
         raw_response = gemini_service.generate_content(prompt)
+        raw_payload = parse_json_response(raw_response)
         questions = validate_quiz_questions(
-            parse_json_response(raw_response),
+            raw_payload,
             expected_length=quiz_length,
         )
 
@@ -117,9 +125,14 @@ def generate_quiz_questions(
                 question.pop("verification", None)
 
         if not _has_quiz_duplicates(questions, avoid_list):
+            raw_questions = raw_payload.get("questions", [])
+            for question, raw_question in zip(questions, raw_questions):
+                question.update(build_question_visuals(raw_question, question))
             return [shuffle_question_options(question) for question in questions]
         avoid_list.extend(question["question"] for question in questions)
 
     if last_verification_error is not None:
         raise last_verification_error
-    raise ValueError("Gemini repeated quiz questions after all retry attempts.")
+    raise ValueError(
+        "Could not generate a quiz with unique questions after all retry attempts."
+    )

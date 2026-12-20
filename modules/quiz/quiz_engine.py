@@ -16,6 +16,7 @@ def start_quiz(
     difficulty: str,
     level: str,
     quiz_length: int = QUIZ_LENGTH,
+    language: str = "English",
 ) -> list[dict[str, Any]]:
     """Generate quiz questions and initialize active quiz session state."""
     recent_questions = get_asked_questions(topic)
@@ -25,6 +26,7 @@ def start_quiz(
         level=level,
         quiz_length=quiz_length,
         recent_questions=recent_questions,
+        language=language,
     )
     record_asked_questions(topic, questions)
 

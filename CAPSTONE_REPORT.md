@@ -115,7 +115,7 @@ IMPORTANT TOPIC RULES:
 
 ### Automated offline scenarios
 
-The final local suite runs 28 unit and Streamlit `AppTest` tests with mocked Gemini responses. It covers correct and incorrect scoring, an unanswered Practice form, hint-first retry behavior, three-correct difficulty progression, repeated-question regeneration, Python equation substitution and retry, common equation notation, safe verification of longer equations, malformed and unsupported verification metadata retries, irrelevant verification metadata on conceptual topics, separate Learn step formatting, Easy/Hard prompt inputs, off-topic/direct-answer tutor rules, one-call five-question quiz output, persistent quiz history/trend, malformed history reporting, and transient Gemini retry.
+The final local suite runs 51 unit and Streamlit `AppTest` tests with mocked Gemini responses. It covers scoring, Learn, Practice, Quiz, Progress, profile navigation and persistence, multilingual prompts and translation, generated-question validation, visual safety, recommendations, and transient Gemini retries.
 
 These are deterministic tests, not live Gemini-quality tests. Full scenario expectations and observed results are in the [testing report](docs/testing_report.md).
 

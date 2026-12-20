@@ -13,13 +13,9 @@ QUIZ_HISTORY_FILE = DATA_DIR / "quiz_history.json"
 PERFORMANCE_HISTORY_FILE = DATA_DIR / "performance_history.json"
 
 APP_TITLE = "LearnMate AI"
-APP_ICON = "📚"
-APP_SUBTITLE = "Your Personal Class 8 Mathematics Tutor"
-APP_DESCRIPTION = (
-    "Learn Algebra step by step with explanations, "
-    "practice questions and quizzes."
-)
-APP_FOOTER = "LearnMate AI | Class 8 Mathematics – Algebra | Capstone Project"
+APP_ICON = "🎓"
+APP_SUBTITLE = "Personal learning assistant"
+APP_FOOTER = "LearnMate AI | Capstone Project"
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 PASS_PERCENTAGE = 60
@@ -35,9 +31,13 @@ TOPICS = [
     "Algebra Word Problems",
 ]
 
+SUBJECTS = ["Mathematics", "Science", "Chemistry"]
+AVAILABLE_SUBJECTS = {"Mathematics"}
+
 LEARNING_LEVELS = ["Beginner", "Intermediate", "Advanced"]
-LEARNING_MODES = ["Learn", "Practice", "Quiz", "Progress"]
+LEARNING_MODES = ["Learn", "Practice", "Quiz"]
 DIFFICULTY_LEVELS = ["Easy", "Medium", "Hard"]
+SUPPORTED_LANGUAGES = ["English", "Hindi", "Marathi", "Telugu"]
 
 
 def get_gemini_api_key() -> str | None:

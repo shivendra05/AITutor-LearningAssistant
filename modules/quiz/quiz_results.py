@@ -16,6 +16,7 @@ def render_quiz_results(
     level: str = "Beginner",
     pass_percentage: int = PASS_PERCENTAGE,
     quiz_length: int = QUIZ_LENGTH,
+    language: str = "English",
 ) -> None:
     """Render the completed quiz score breakdown, review, and next-lesson advice."""
     summary = calculate_quiz_summary(
@@ -83,7 +84,11 @@ def render_quiz_results(
             st.write("**Explanation:**", question_data["explanation"])
 
     st.divider()
-    _render_quiz_recommendation(student_name=student_name, level=level)
+    _render_quiz_recommendation(
+        student_name=student_name,
+        level=level,
+        language=language,
+    )
 
     st.divider()
     if st.button("🔄 Start New Quiz", type="primary", key="start_new_quiz_btn"):
@@ -91,7 +96,11 @@ def render_quiz_results(
         st.rerun()
 
 
-def _render_quiz_recommendation(student_name: str, level: str) -> None:
+def _render_quiz_recommendation(
+    student_name: str,
+    level: str,
+    language: str = "English",
+) -> None:
     """Render session performance highlights and next-lesson recommendation."""
     session_summary = summarize_topic_performance(
         st.session_state.get("topic_performance", {})
@@ -102,6 +111,7 @@ def _render_quiz_recommendation(student_name: str, level: str) -> None:
             st.session_state.learning_recommendation = build_fallback_recommendation(
                 student_name,
                 session_summary,
+                language,
             )
         else:
             with st.spinner("Preparing your personalized learning recommendation..."):
@@ -111,6 +121,7 @@ def _render_quiz_recommendation(student_name: str, level: str) -> None:
                             student_name=student_name,
                             level=level,
                             summary=session_summary,
+                            language=language,
                         )
                     )
                 except (GeminiServiceError, ValueError, OSError) as exc:
@@ -120,6 +131,7 @@ def _render_quiz_recommendation(student_name: str, level: str) -> None:
                     st.session_state.learning_recommendation = build_fallback_recommendation(
                         student_name,
                         session_summary,
+                        language,
                     )
 
     recommendation = st.session_state.learning_recommendation

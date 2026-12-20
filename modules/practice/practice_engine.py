@@ -5,20 +5,12 @@ from typing import Any
 import streamlit as st
 
 from config.settings import DIFFICULTY_LEVELS
+from core.language import get_topic_feedback
 from services.question_generator import generate_practice_question
 from utils.progress_tracker import record_topic_attempt
 from utils.question_memory import get_asked_questions, record_asked_question
 from utils.scoring import evaluate_mcq_answer
 from utils.session_state import reset_practice_state
-
-_TOPIC_FEEDBACK = {
-    "Variables": "A variable represents an unknown or changing value.",
-    "Algebraic Expressions": "Identify each term, coefficient, and constant before simplifying.",
-    "Linear Equations": "A linear equation has a variable whose highest power is one.",
-    "Solving Equations": "Keep both sides balanced by doing the same operation to each side.",
-    "Algebra Word Problems": "Translate the important quantities and relationships into an equation.",
-}
-
 
 def ensure_practice_topic(topic: str) -> None:
     """Reset practice state when the active topic changes."""
@@ -51,6 +43,7 @@ def start_new_practice_question(
     topic: str,
     difficulty: str,
     level: str,
+    language: str = "English",
 ) -> dict[str, Any]:
     """Generate, remember, and store a new practice question in session state."""
     recent_questions = get_asked_questions(topic)
@@ -59,6 +52,7 @@ def start_new_practice_question(
         difficulty=difficulty,
         level=level,
         recent_questions=recent_questions,
+        language=language,
     )
     record_asked_question(topic, question["question"])
     st.session_state.practice_question = question
@@ -122,16 +116,9 @@ def submit_practice_answer(
         "explanation": evaluation["explanation"],
         "answer_revealed": evaluation["is_correct"] or question_attempts >= 2,
         "attempts_remaining": max(0, 2 - question_attempts),
-        "topic_feedback": _TOPIC_FEEDBACK.get(
+        "topic_feedback": get_topic_feedback(
             topic,
-            "Review the explanation and connect it to the selected Algebra topic.",
+            st.session_state.get("selected_language", "English"),
         ),
     }
     return st.session_state.practice_feedback
-
-
-def advance_practice_question() -> None:
-    """Clear the current practice question and feedback for the next round."""
-    st.session_state.practice_question = None
-    st.session_state.practice_feedback = None
-    st.session_state.practice_show_hint = False

@@ -1,12 +1,29 @@
 [theme]
 baseRadius = "0.5rem"
 buttonRadius = "0.5rem"
+baseFontSize = 20
+headingFontSizes = ["22px", "20px", "19px", "18px", "18px", "18px"]
+metricValueFontSize = "19px"
+metricValueFontWeight = 600
+paddingTop = "0.5rem"
+paddingBottom = "0.5rem"
+
+[theme.sidebar]
+primaryColor = "#60A5FA"
+backgroundColor = "#0F172A"
+secondaryBackgroundColor = "#1E293B"
+textColor = "#F8FAFC"
+grayTextColor = "#CBD5E1"
+borderColor = "#334155"
+linkColor = "#93C5FD"
+headingFontSizes = ["22px", "20px", "19px", "18px", "18px", "18px"]
 
 [theme.light]
 primaryColor = "#1D4ED8"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F4F6FA"
 textColor = "#1E293B"
+grayTextColor = "#475569"
 borderColor = "#CBD5E1"
 linkColor = "#1D4ED8"
 
@@ -15,5 +32,6 @@ primaryColor = "#3B82F6"
 backgroundColor = "#0F172A"
 secondaryBackgroundColor = "#1E293B"
 textColor = "#F1F5F9"
+grayTextColor = "#CBD5E1"
 borderColor = "#334155"
 linkColor = "#60A5FA"

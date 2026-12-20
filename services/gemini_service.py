@@ -37,7 +37,7 @@ def generate_content(
     resolved_key = api_key or get_gemini_api_key()
     if not resolved_key:
         raise ValueError(
-            "Gemini API key not found. Configure GEMINI_API_KEY in .env or Streamlit secrets."
+            "AI service credentials are missing. Check .env or Streamlit secrets."
         )
     if max_attempts < 1:
         raise ValueError("max_attempts must be at least one.")
@@ -47,7 +47,7 @@ def generate_content(
     try:
         client = get_gemini_client(resolved_key)
     except Exception as exc:
-        raise GeminiServiceError(f"Could not initialize Gemini: {exc}") from exc
+        raise GeminiServiceError("AI service initialization failed.") from exc
     for attempt in range(max_attempts):
         try:
             response = client.models.generate_content(
@@ -56,7 +56,7 @@ def generate_content(
             )
             generated_text = (response.text or "").strip()
             if not generated_text:
-                raise GeminiServiceError("Gemini returned an empty response.")
+                raise GeminiServiceError("AI service returned an empty response.")
             return generated_text
         except Exception as exc:
             if isinstance(exc, GeminiServiceError):
@@ -64,6 +64,6 @@ def generate_content(
             if attempt < max_attempts - 1 and _is_transient_error(exc):
                 time.sleep(retry_delay * (attempt + 1))
                 continue
-            raise GeminiServiceError(f"Gemini request failed: {exc}") from exc
+            raise GeminiServiceError("AI service request failed.") from exc
 
-    raise GeminiServiceError("Gemini request failed after all retry attempts.")
+    raise GeminiServiceError("AI service request failed after retries.")

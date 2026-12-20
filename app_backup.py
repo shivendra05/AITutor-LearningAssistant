@@ -191,7 +191,7 @@ Questions must directly test the concept of variables.
         contents=prompt
     )
 
-    raw = response.text.strip()
+    raw = (response.text or "").strip()
 
     raw = re.sub(
         r"^```(?:json)?\s*|\s*```$",
@@ -478,7 +478,7 @@ Do not include Markdown or code fences.
         contents=prompt
     )
 
-    raw = response.text.strip()
+    raw = (response.text or "").strip()
 
     # Remove optional Markdown code fences
     raw = re.sub(
@@ -718,7 +718,7 @@ def run_quiz():
             type="primary"
         ):
 
-            if not student_name.strip():
+            if not (student_name or "").strip():
                 st.warning("Please enter your name.")
                 return
 
@@ -1000,7 +1000,7 @@ else:
 
     if question:
 
-        if not student_name.strip():
+        if not (student_name or "").strip():
 
             st.warning(
                 "Please enter your name in the sidebar."

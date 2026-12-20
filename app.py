@@ -3,32 +3,13 @@
 import streamlit as st
 
 from config.settings import (
-    APP_DESCRIPTION,
-    APP_FOOTER,
     APP_ICON,
-    APP_SUBTITLE,
     APP_TITLE,
-    DIFFICULTY_LEVELS,
-    LEARNING_LEVELS,
-    LEARNING_MODES,
-    TOPICS,
+    AVAILABLE_SUBJECTS,
+    SUBJECTS,
     get_gemini_api_key,
 )
-from modules.learning.progress import render_progress_dashboard
-from modules.learning.tutor import render_learn_mode
-from modules.performance import summarize_topic_performance
-from modules.practice.practice import render_practice
-from modules.quiz.quiz import render_quiz
-from utils.session_state import (
-    init_session_state,
-    reset_conversation_state,
-    reset_practice_state,
-    reset_quiz_state,
-)
-
-# ==========================================
-# 1. PAGE CONFIGURATION & API KEY CHECK
-# ==========================================
+from utils.session_state import init_session_state
 
 st.set_page_config(
     page_title=APP_TITLE,
@@ -38,8 +19,8 @@ st.set_page_config(
 
 if not get_gemini_api_key():
     st.error(
-        "Gemini API key not found. Configure GEMINI_API_KEY in .env "
-        "or in Streamlit Community Cloud secrets."
+        "AI service credentials are missing. Check the model API key in .env "
+        "or Streamlit Community Cloud secrets."
     )
     st.stop()
 
@@ -49,147 +30,96 @@ except (OSError, ValueError) as exc:
     st.error(f"Could not load saved learning progress: {exc}")
     st.stop()
 
-# ==========================================
-# 2. SIDEBAR CONTROLS
-# ==========================================
-
-st.sidebar.title(f"{APP_ICON} {APP_TITLE}")
-st.sidebar.subheader("Student Profile")
-
-student_name = st.sidebar.text_input(
-    "Your name",
-    key="student_name",
+st.sidebar.markdown(
+    """
+<div style="font-size:1.45rem;font-weight:750;line-height:1.2;
+color:#F8FAFC;padding:0.65rem 0 0.25rem;">
+LearnMate AI
+</div>
+<div style="font-size:0.9rem;color:#CBD5E1;padding-bottom:0.7rem;">
+Learn · Practice · Quiz
+</div>
+""",
+    unsafe_allow_html=True,
 )
 
-level = st.sidebar.selectbox(
-    "Learning level",
-    LEARNING_LEVELS,
-    key="learning_level",
-)
-
-topic = st.sidebar.selectbox(
-    "Choose an Algebra topic",
-    TOPICS,
-    key="selected_topic",
-)
-
-if "previous_topic" not in st.session_state:
-    st.session_state.previous_topic = topic
-
-if st.session_state.previous_topic != topic:
-    reset_quiz_state()
-    reset_practice_state()
-    st.session_state.messages = []
-    st.session_state.previous_topic = topic
-    st.info(
-        f"Your learning topic has changed to {topic}. "
-        "Let's start learning this topic!"
+st.sidebar.markdown("#### MAIN MENU")
+page_specs = [
+    (
+        "app_pages/student_profile.py",
+        "Student Profile",
+        ":material/account_circle:",
+        "Student portal overview and learning profile.",
+        True,
+    ),
+    (
+        "app_pages/ai_tutor.py",
+        "AI Tutor",
+        ":material/school:",
+        "Learn, practice, and take quizzes with your tutor.",
+        False,
+    ),
+    (
+        "app_pages/progress.py",
+        "Progress / Performance",
+        ":material/monitoring:",
+        "Review learning performance and recommendations.",
+        False,
+    ),
+    (
+        "app_pages/sports.py",
+        "Sports",
+        ":material/sports_soccer:",
+        "Add and review sports activities.",
+        False,
+    ),
+    (
+        "app_pages/certificates.py",
+        "Certificates",
+        ":material/workspace_premium:",
+        "Add and review certificates and awards.",
+        False,
+    ),
+]
+pages = [
+    st.Page(
+        path,
+        title=title,
+        icon=icon,
+        default=is_default,
+        help=help_text,
+    )
+    for path, title, icon, help_text, is_default in page_specs
+]
+navigation = st.navigation(pages, position="hidden")
+for path, title, icon, help_text, _ in page_specs:
+    st.sidebar.page_link(
+        path,
+        label=title,
+        icon=icon,
+        help=help_text,
     )
 
-mode = st.sidebar.radio(
-    "Learning mode",
-    LEARNING_MODES,
-    key="learning_mode",
-)
-st.sidebar.caption("Switch between Learn, Practice, Quiz, and Progress here.")
+if st.session_state.selected_subject not in AVAILABLE_SUBJECTS:
+    st.session_state.selected_subject = "Mathematics"
 
-difficulty = st.sidebar.select_slider(
-    "Difficulty",
-    options=DIFFICULTY_LEVELS,
-    value="Easy",
-    key="difficulty",
-)
+st.sidebar.markdown("#### CHOOSE YOUR SUBJECT")
+st.sidebar.caption("Select a subject to start learning")
+for subject in SUBJECTS:
+    is_available = subject in AVAILABLE_SUBJECTS
+    if st.sidebar.button(
+        subject,
+        key=f"sidebar_subject_{subject.lower()}",
+        type="primary" if st.session_state.selected_subject == subject else "secondary",
+        disabled=not is_available,
+        width="stretch",
+        help=(
+            None
+            if is_available
+            else f"{subject} tutoring will be enabled in a later milestone."
+        ),
+    ):
+        st.session_state.selected_subject = subject
+        st.rerun()
 
-if st.sidebar.button("Clear conversation", key="clear_conversation_btn"):
-    reset_conversation_state()
-    st.rerun()
-
-# ==========================================
-# 3. MAIN PAGE HEADER
-# ==========================================
-
-st.title(APP_TITLE, icon=":material/school:")
-st.subheader(APP_SUBTITLE)
-st.write(APP_DESCRIPTION)
-
-summary = summarize_topic_performance(st.session_state.topic_performance)
-with st.grid(3):
-    st.metric(
-        "Questions answered",
-        summary["total_attempts"],
-        border=True,
-        help="All recorded Practice and Quiz answers.",
-    )
-    st.metric(
-        "Accuracy",
-        f"{summary['overall_accuracy']:.0f}%",
-        border=True,
-        help="Correct answers divided by all recorded answers.",
-    )
-    st.metric(
-        "Topics to revisit",
-        len(summary["needs_practice"]),
-        border=True,
-        help="Topics with accuracy below the 70% strong-area threshold.",
-    )
-
-if summary["needs_practice"]:
-    st.caption("Topics to revisit: " + ", ".join(summary["needs_practice"]))
-else:
-    st.caption("No weak topics identified yet. Keep learning to build your progress profile.")
-st.caption(f"Current topic: {topic} · Mode: {mode}")
-
-# ==========================================
-# 4. LEARNING MODE ROUTING
-# ==========================================
-
-if mode == "Quiz":
-    st.info(
-        "📝 Quiz Mode: Complete five questions "
-        "and receive your calculated results."
-    )
-    render_quiz(
-        student_name=student_name,
-        topic=topic,
-        difficulty=difficulty,
-        level=level,
-    )
-elif mode == "Practice":
-    st.info(
-        "✍️ Practice Mode: Solve one question "
-        "at a time and receive instant feedback."
-    )
-    render_practice(
-        student_name=student_name,
-        topic=topic,
-        difficulty=difficulty,
-        level=level,
-    )
-elif mode == "Progress":
-    st.info(
-        "📊 Progress Mode: Review your strengths, areas needing practice, "
-        "and personalized next-lesson recommendations."
-    )
-    render_progress_dashboard(
-        student_name=student_name,
-        level=level,
-    )
-else:
-    st.info(
-        "📖 Learn Mode: Understand concepts "
-        "through simple explanations."
-    )
-    render_learn_mode(
-        student_name=student_name,
-        level=level,
-        topic=topic,
-        difficulty=difficulty,
-        mode=mode,
-    )
-
-# ==========================================
-# 5. FOOTER
-# ==========================================
-
-st.divider()
-st.caption(APP_FOOTER)
+navigation.run()

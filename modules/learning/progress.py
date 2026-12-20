@@ -3,11 +3,30 @@
 import pandas as pd
 import streamlit as st
 
+from config.settings import TOPICS
 from core.recommendation_engine import generate_learning_recommendation
 from modules.performance import summarize_topic_performance
 from services.gemini_service import GeminiServiceError
 from utils.progress_tracker import build_fallback_recommendation
 from utils.session_state import reset_progress_state
+
+
+def _to_int(value: object, default: int = 0) -> int:
+    if not isinstance(value, (str, int, float)):
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _to_float(value: object, default: float = 0.0) -> float:
+    if not isinstance(value, (str, int, float)):
+        return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
 
 
 def _render_quiz_history_section() -> None:
@@ -68,20 +87,124 @@ def _render_quiz_history_section() -> None:
     )
 
 
-def render_progress_dashboard(student_name: str, level: str) -> None:
+def _render_topic_charts(topic_rows: list[dict[str, object]]) -> None:
+    """Render actual practice and quiz activity, plus accuracy for attempted topics."""
+    rows_by_topic = {str(row["topic"]): row for row in topic_rows}
+    topic_names = list(TOPICS) + [
+        topic for topic in rows_by_topic if topic not in TOPICS
+    ]
+    attempts_df = pd.DataFrame(
+        [
+            {
+                "Topic": topic,
+                "Practice questions": _to_int(
+                    rows_by_topic.get(topic, {}).get("practice_attempts", 0)
+                ),
+                "Quiz questions": _to_int(
+                    rows_by_topic.get(topic, {}).get("quiz_attempts", 0)
+                ),
+            }
+            for topic in topic_names
+        ]
+    )
+
+    st.subheader("Learning Graphs")
+    attempts_total = sum(
+        _to_int(row["Practice questions"]) + _to_int(row["Quiz questions"])
+        for row in attempts_df.to_dict("records")
+    )
+    attempts_alt = (
+        "No Practice or Quiz questions have been attempted yet."
+        if attempts_total == 0
+        else "Practice and Quiz question attempts by topic."
+    )
+    activity_col, accuracy_col = st.columns(2)
+    with activity_col:
+        st.echarts_chart(
+            {
+                "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
+                "legend": {"data": ["Practice questions", "Quiz questions"]},
+                "dataset": {"source": attempts_df},
+                "xAxis": {"type": "value", "minInterval": 1},
+                "yAxis": {"type": "category"},
+                "series": [
+                    {
+                        "type": "bar",
+                        "name": "Practice questions",
+                        "stack": "attempts",
+                        "encode": {"x": "Practice questions", "y": "Topic"},
+                    },
+                    {
+                        "type": "bar",
+                        "name": "Quiz questions",
+                        "stack": "attempts",
+                        "encode": {"x": "Quiz questions", "y": "Topic"},
+                    },
+                ],
+            },
+            alt=attempts_alt,
+        )
+
+    accuracy_rows = sorted(
+        topic_rows,
+        key=lambda row: _to_float(row["accuracy"]),
+    )
+    if accuracy_rows:
+        accuracy_df = pd.DataFrame(
+            [
+                {"Topic": row["topic"], "Accuracy (%)": _to_float(row["accuracy"])}
+                for row in accuracy_rows
+            ]
+        )
+        accuracy_alt = (
+            "Topic accuracy, ordered from "
+            f"{accuracy_rows[0]['topic']} at {accuracy_rows[0]['accuracy']:.0f}% "
+            f"to {accuracy_rows[-1]['topic']} at {accuracy_rows[-1]['accuracy']:.0f}%."
+        )
+        with accuracy_col:
+            st.echarts_chart(
+                {
+                    "tooltip": {"trigger": "axis"},
+                    "dataset": {"source": accuracy_df},
+                    "xAxis": {"type": "value", "min": 0, "max": 100},
+                    "yAxis": {"type": "category"},
+                    "series": [
+                        {
+                            "type": "bar",
+                            "name": "Accuracy (%)",
+                            "encode": {
+                                "x": "Accuracy (%)",
+                                "y": "Topic",
+                            },
+                        }
+                    ],
+                },
+                alt=accuracy_alt,
+            )
+    else:
+        with accuracy_col:
+            st.caption("Topic accuracy appears after your first Practice or Quiz answer.")
+
+
+def render_progress_dashboard(
+    student_name: str,
+    level: str,
+    language: str = "English",
+) -> None:
     """Render performance summary, strengths/weaknesses, history, and recommendations."""
-    st.subheader("📊 Learning Progress & Recommendations")
+    st.subheader("Learning Progress & Recommendations")
 
     summary = summarize_topic_performance(
         st.session_state.get("topic_performance", {})
     )
+    _render_topic_charts(summary["topics"])
 
     if summary["total_attempts"] == 0 and not st.session_state.get("quiz_history"):
         st.info(
             "No Practice or Quiz questions attempted in this session yet. "
             "Try Practice Mode or Quiz Mode to track your strengths and weaknesses."
         )
-        starter = build_fallback_recommendation(student_name, summary)
+        starter = build_fallback_recommendation(student_name, summary, language)
         with st.container(border=True):
             st.markdown(
                 f"**Recommended starting topic:** {starter['recommended_next_lesson']}"
@@ -167,7 +290,7 @@ def render_progress_dashboard(student_name: str, level: str) -> None:
 
     recommendation = st.session_state.get(
         "learning_recommendation"
-    ) or build_fallback_recommendation(student_name, summary)
+    ) or build_fallback_recommendation(student_name, summary, language)
 
     with st.container(border=True):
         st.write(recommendation["performance_summary"])
@@ -191,12 +314,17 @@ def render_progress_dashboard(student_name: str, level: str) -> None:
                         student_name=student_name,
                         level=level,
                         summary=summary,
+                        language=language,
                     )
                     st.rerun()
                 except (GeminiServiceError, ValueError, OSError) as exc:
                     st.error(f"Could not generate an AI recommendation: {exc}")
                     st.session_state.learning_recommendation = (
-                        build_fallback_recommendation(student_name, summary)
+                        build_fallback_recommendation(
+                            student_name,
+                            summary,
+                            language,
+                        )
                     )
 
         if st.button(
