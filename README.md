@@ -207,6 +207,8 @@ python -m unittest discover -s tests -v
 
 ## Deploying to Streamlit Community Cloud
 
+**Live app:** [LearnMate AI](https://aitutor-learningassistant-fbltjsk6dhkgywddstq7tz.streamlit.app/)
+
 See the full [deployment guide](docs/deployment_guide.md) for repository preparation, secure Secrets configuration, deployment, public URL verification, smoke tests, troubleshooting, and hosting limitations.
 
 ## Project documentation

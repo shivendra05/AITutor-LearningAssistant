@@ -13,6 +13,8 @@ This guide covers deploying LearnMate AI to **Streamlit Community Cloud**, a str
 
 The app's entry point is `app.py`, dependencies are listed in `requirements.txt`, and the app reads `GEMINI_API_KEY` from the process environment or Streamlit secrets.
 
+Community Cloud must be able to read the source repository. This deployment uses a public GitHub repository; making a private repository public exposes its code, history, and documentation to everyone. If you need private source, use a hosting provider that supports private GitHub repositories instead.
+
 ## 2. Prepare and verify the project locally
 
 From the project root, check the project and run its automated tests:
@@ -77,7 +79,7 @@ If you are not allowed to push directly to the deployment branch, push a feature
    app.py
    ```
 
-7. If the deployment form offers an advanced Python-version setting, select a version supported by the current Community Cloud runtime and compatible with the project's dependencies. The report currently documents Python 3.14; confirm that the selected hosted runtime supports it before choosing it.
+7. If the deployment form offers an advanced Python-version setting, select a version supported by the current Community Cloud runtime and compatible with the project's dependencies. This deployment uses Python 3.14.
 8. Open **Advanced settings** or the app's **Settings → Secrets** before or after creating the app, depending on the current dashboard flow.
 9. Add the Gemini key as a TOML secret:
 
@@ -163,15 +165,13 @@ This is a known limitation of local JSON storage in a hosted environment, not ev
 
 ## Deployment completion record
 
-Fill this in after a real deployment; do not invent a URL or claim a check that has not been performed.
-
 - **Hosting platform:** Streamlit Community Cloud
-- **GitHub repository:** `shivendra05/AITutor-LearningAssistant`
-- **Deployment branch:** [branch]
+- **GitHub repository:** `shivendra05/AITutor-LearningAssistant` (public)
+- **Deployment branch:** `main`
 - **Main file:** `app.py`
-- **Public URL:** [paste the URL from the Community Cloud dashboard]
-- **Deployment date:** [date]
-- **Public smoke test completed:** [yes/no, date]
-- **Learn / Practice / Quiz / Progress checked:** [yes/no]
-- **Live Gemini request checked:** [yes/no]
+- **Public URL:** <https://aitutor-learningassistant-fbltjsk6dhkgywddstq7tz.streamlit.app/>
+- **Deployment date:** 2026-12-20
+- **Public smoke test completed:** Yes, 2026-12-20
+- **Learn / Practice / Quiz / Progress checked:** Yes; live Learn, Practice question generation, Quiz question generation, and Progress page were verified.
+- **Live Gemini request checked:** Yes; generated a tutor explanation, a Practice question, and Quiz questions.
 - **Known limitation:** Runtime JSON history is not durable hosted storage.

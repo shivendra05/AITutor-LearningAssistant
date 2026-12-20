@@ -74,12 +74,13 @@ flowchart TD
 - **AI Model & SDK:** Google Gemini API (`gemini-3.5-flash-lite`) via `google-genai`
 - **Data & Config:** `python-dotenv`, `pandas`, local JSON persistence (`data/question_history.json`, `data/quiz_history.json`, `data/performance_history.json`)
 - **Testing:** Python `unittest` + `streamlit.testing.v1.AppTest`
-- **Hosting Platform:** Streamlit Community Cloud deployment instructions are documented; a public deployment has not been completed from this workspace.
+- **Hosting Platform:** Deployed on Streamlit Community Cloud; the public app was smoke-tested on 2026-12-20.
 
 ---
 
 ## 9. Working Prototype
-- **Live Public URL:** Not available yet. Streamlit Community Cloud deployment requires an authenticated Cloud account and the `GEMINI_API_KEY` secret.
+- **Live Public URL:** [https://aitutor-learningassistant-fbltjsk6dhkgywddstq7tz.streamlit.app/](https://aitutor-learningassistant-fbltjsk6dhkgywddstq7tz.streamlit.app/)
+- **Deployment verification:** Student Profile, Progress, Learn response generation, Practice question generation, and Quiz generation were checked on the live app on 2026-12-20.
 - **Demo Walkthrough:**
   Follow the [eight-step demo script](docs/demo_script.md).
 
@@ -131,12 +132,12 @@ These are deterministic tests, not live Gemini-quality tests. Full scenario expe
 4. **Incorrect model-marked algebra answers:**
    - *Solution:* Added bounded AST arithmetic evaluation and substitution checks; invalid marked answers are retried rather than presented.
 5. **Deployment credentials and persistence:**
-   - *Status:* Cloud Secrets and a deployment URL are not available in this workspace. Community Cloud deployment and public-URL verification remain pending.
+   - *Resolution:* Configured `GEMINI_API_KEY` through Community Cloud Secrets and deployed the app. The public app was smoke-tested; local JSON history remains non-durable on hosted instances.
 
 ---
 
 ## 13. Final Outcome
-Implemented and locally verified **LearnMate AI** with **Learn**, **Practice**, **Quiz**, and **Progress** modes, five-question batch quizzes, deduplication, option shuffling, Python equation checks, and persistent JSON progress. The offline test suite passes; public Cloud deployment and live Gemini response-quality verification remain pending.
+Implemented, locally tested, and publicly deployed **LearnMate AI** with **Learn**, **Practice**, **Quiz**, and **Progress** modes, five-question batch quizzes, deduplication, option shuffling, Python equation checks, and JSON-based progress tracking. All 51 automated tests passed. A live Gemini smoke test successfully generated a tutor response, a Practice question, and Quiz questions. Hosted JSON history is not durable across restarts.
 
 ---
 
@@ -149,6 +150,6 @@ Implemented and locally verified **LearnMate AI** with **Learn**, **Practice**, 
 ---
 
 ## 15. Project Demo
-- **Public App URL:** Not deployed from this workspace; add the URL after configuring Community Cloud Secrets and publishing the app.
+- **Public App URL:** [https://aitutor-learningassistant-fbltjsk6dhkgywddstq7tz.streamlit.app/](https://aitutor-learningassistant-fbltjsk6dhkgywddstq7tz.streamlit.app/)
 - **Local Run Command:** `streamlit run app.py`
 - **Supporting logs:** [Prompt log](docs/prompts_log.md), [challenges log](docs/challenges_log.md), [testing report](docs/testing_report.md), [demo script](docs/demo_script.md)

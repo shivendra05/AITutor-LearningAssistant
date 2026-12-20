@@ -1,6 +1,6 @@
 # LearnMate AI challenges log
 
-Entries are grouped by the seven milestones in the requested plan. They document the implementation completed in this work session, not a claim that deployment or live Gemini evaluation has already happened.
+Entries are grouped by the seven milestones in the requested plan. They document implementation, automated testing, and the live deployment smoke check; they do not claim comprehensive evaluation of Gemini response quality or durable hosted storage.
 
 ## Day 1 — Project restructuring
 
@@ -39,4 +39,4 @@ Entries are grouped by the seven milestones in the requested plan. They document
 ## Day 7 — Testing, docs, and deployment
 
 - **Challenge:** Automated tests can verify deterministic behavior but cannot certify real Gemini output or a public Cloud deployment.
-- **Resolution:** Added offline unit/AppTest scenarios for scoring, hint/retry, deduplication, verification, persistence, prompts, quiz batch generation, and all three learning modes. Community Cloud deployment remains pending because this workspace has no Cloud deployment session/secrets or public app URL.
+- **Resolution:** Added offline unit/AppTest scenarios for scoring, hint/retry, deduplication, verification, persistence, prompts, quiz batch generation, and all three learning modes. Deployed to Community Cloud, configured the Gemini key through encrypted Secrets, and verified the public URL with live Learn, Practice, and Quiz generation. Local JSON persistence remains unsuitable for durable hosted multi-user history.

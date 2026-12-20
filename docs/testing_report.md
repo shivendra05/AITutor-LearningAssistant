@@ -66,3 +66,7 @@ The suite uses `unittest` and Streamlit `AppTest`; Gemini calls are mocked. Thes
 ## Result
 
 **51/51 automated tests passed** in the final local run. The suite covers Learn, Practice, Quiz, Progress / Performance, Student Profile navigation and family/address fields, Sports and Certificates entry, the portal header and tutor language selector, topic activity/accuracy graphs, language-change conversation translation and failure recovery, inline Quick Checks, multilingual prompts, smart topic suggestions, grouped conversation cards, synchronized visuals, Quiz answer gating, compact SVG rendering, and explicit visual-step limits; real model requests and Streamlit Community Cloud deployment were not part of this test run.
+
+## Public deployment smoke check
+
+On 2026-12-20, the deployed app at [LearnMate AI](https://aitutor-learningassistant-fbltjsk6dhkgywddstq7tz.streamlit.app/) was opened in a browser. Student Profile and Progress loaded; a live Gemini tutor response, Practice question, and five-question Quiz generation were verified. This is a smoke check, not a full learner study or a guarantee of Gemini response quality. Hosted JSON histories are not durable across app restarts.
